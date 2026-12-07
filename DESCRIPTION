@@ -1,6 +1,6 @@
 Package: csalert
 Title: Alerts from Public Health Surveillance Data
-Version: 2026.11.24
+Version: 2026.12.7
 Authors@R:
     c(
       person(
@@ -42,16 +42,20 @@ Imports: data.table,
     digest,
     lubridate,
     matrixStats,
+    mgcv,
     stringr,
     surveillance,
     utils
 Suggests: testthat,
+    cmdstanr,
+    posterior,
     knitr,
     rmarkdown,
     mem,
     scoringutils
 VignetteBuilder: knitr
 Remotes: niphr/cstidy
+Additional_repositories: https://stan-dev.r-universe.dev
 Config/Needs/website: niphr/cstemplate
 Config/roxygen2/version: 8.1.1
 Roxygen: list(markdown = TRUE)

@@ -1,3 +1,9 @@
+# Version 2026.12.7
+
+- New: `growth_rate_meta_v1()` pools growth-rate estimates from several indicators into one growth rate per week, with the heterogeneity between indicators and I². `method = "spline"` (the default) fits a penalised spline with a random indicator effect and Student-t weights, in about a second per series. `method = "stan"` fits the random-walk meta-analysis of the nordic trend analysis with cmdstanr, which is suggested, not imported.
+- New: `growth_rate_meta_input_v4()` builds the input of `growth_rate_meta_v1()` from the trends that `short_term_trend_v4()` fitted, one per indicator.
+- csalert imports mgcv.
+
 # Version 2026.11.24
 
 - New: `delay_distribution_v1()` and `proportion_stability_v1()` return `day_after` and `week_after` after `delay`, the day and the week counted from the end of the reference week.

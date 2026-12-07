@@ -70,6 +70,14 @@ reference:
       - ens_compress_v4
       - as_ensemble_v4
 
+  - title: "Pooling growth rates"
+    desc: >
+      Combine the growth rates of several indicators into one, by a
+      random-effects meta-analysis over time.
+    contents:
+      - growth_rate_meta_v1
+      - growth_rate_meta_input_v4
+
   - title: "Nowcast diagnostics"
     desc: >
       Replay a method on past dates and score it, and measure how fast counts

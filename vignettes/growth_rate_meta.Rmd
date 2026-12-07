@@ -1,0 +1,93 @@
+---
+title: "Pooling growth rates across indicators"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Pooling growth rates across indicators}
+  %\VignetteEncoding{UTF-8}
+  %\VignetteEngine{knitr::rmarkdown}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+Each surveillance indicator of an epidemic (cases, test positivity, hospital
+admissions, wastewater) gives its own estimate of the growth rate, with its own
+noise and its own biases. `growth_rate_meta_v1()` pools them into one growth
+rate per week by a random-effects meta-analysis over time. It estimates
+\(\tau\), how far the indicators disagree beyond their sampling error, and
+gives each indicator-week a Student-t weight, so that one outlying value pulls
+little on the pooled rate.
+
+## Simulated indicators
+
+Four indicators follow one true growth rate, with heterogeneity
+\(\tau = 0.04\). Wastewater has three outlying weeks and admissions a
+reporting gap.
+
+```{r sim}
+library(data.table)
+library(csalert)
+
+set.seed(1)
+wk <- 1:120
+r_true <- 0.25 * sin(wk / 9) + 0.05 * cos(wk / 3)
+d <- rbindlist(lapply(c("cases", "positivity", "admissions", "wastewater"),
+  function(g) {
+    se <- runif(120, 0.02, 0.08)
+    data.table(
+      indicator = g,
+      week = wk,
+      r = r_true + rnorm(120, 0, 0.04) + rnorm(120, 0, se),
+      r_se = se
+    )
+  }))
+d[indicator == "wastewater" & week %in% 30:32, r := r + 0.6]
+d <- d[!(indicator == "admissions" & week %in% 50:70)]
+```
+
+## The spline method
+
+The default method is a penalised spline, fitted in about a second.
+
+```{r spline}
+res <- growth_rate_meta_v1(d, time_col = "week", se = "r_se")
+res[28:34, .(week, r_meta, r_meta_q02x5, r_meta_q97x5, r_meta_tau, r_meta_n)]
+```
+
+The outlying wastewater weeks get Student-t weights near 0:
+
+```{r weights}
+w <- attr(res, "indicator_weights")
+cbind(d[w$row], lambda = w$lambda)[indicator == "wastewater" & week %in% 29:33]
+```
+
+```{r plot, fig.width = 7, fig.height = 4}
+plot(d$week, d$r, col = "grey70", pch = 16, cex = 0.5,
+  xlab = "week", ylab = "growth rate per week", ylim = c(-0.4, 0.4))
+polygon(c(res$week, rev(res$week)), c(res$r_meta_q02x5, rev(res$r_meta_q97x5)),
+  col = adjustcolor("steelblue", 0.3), border = NA)
+lines(res$week, res$r_meta, col = "steelblue", lwd = 2)
+lines(wk, r_true, lty = 2)
+```
+
+## The stan method
+
+`method = "stan"` fits the random-walk model of the nordic trend analysis
+with cmdstanr. It takes tens of seconds per series and gives full posterior
+quantiles. It needs cmdstanr and CmdStan, so it is not run here.
+
+```{r stan, eval = FALSE}
+res_stan <- growth_rate_meta_v1(
+  d, time_col = "week", se = "r_se", method = "stan", seed = 1
+)
+attr(res_stan, "diagnostics")
+```
+
+## From short-term trends
+
+`growth_rate_meta_input_v4()` reads the trends that `short_term_trend_v4()`
+fitted in a `csfmt_ensemble_v4`, one per indicator, and returns the input of
+`growth_rate_meta_v1()`. The indicators MUST be aligned in time before the
+pooling: an indicator that lags the epidemic, such as admissions, is shifted
+first.
