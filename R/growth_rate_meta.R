@@ -68,7 +68,9 @@
 #' series, such as countries, is a second call.
 #'
 #' The function does not align the indicators in time. An indicator that lags
-#' the epidemic, such as deaths, MUST be shifted before the call.
+#' the epidemic, such as deaths, MUST be shifted before the call: estimate the
+#' delays with [growth_rate_delays_v1()] and shift with
+#' [growth_rate_shift_v1()].
 #'
 #' I² is \eqn{\tau_t^2 / (\tau_t^2 + \bar s_t^2)}, with \eqn{\bar s_t^2} the
 #' geometric mean of the \eqn{s_{gt}^2} of the indicators of week `t`. With no
@@ -105,7 +107,8 @@
 #'   Attributes: `diagnostics`, one row per series; `indicator_weights`, the
 #'   residual and Student-t weight \eqn{\lambda} of each input row; and with
 #'   the stan method and `keep_fit = TRUE`, `fits`.
-#' @seealso [growth_rate_meta_input_v4()] to build `x` from
+#' @seealso [growth_rate_delays_v1()] and [growth_rate_shift_v1()] to align
+#'   the indicators first, and [growth_rate_meta_input_v4()] to build `x` from
 #'   [short_term_trend_v4()].
 #' @examples
 #' set.seed(1)
@@ -386,7 +389,12 @@ growth_rate_meta_v1 <- function(
 #'
 #' The window of [short_term_trend_v4()] ends on the week of the row, so its
 #' slope describes the middle of the window, `(width - 1) / 2` weeks earlier.
-#' The function does not move it.
+#' The function does not move it. Indicators fitted with the same `width`
+#' share this offset, so it does not change the delays between them that
+#' [growth_rate_delays_v1()] estimates; it moves only the weeks of the pooled
+#' growth rate. To date the pooled rate at the middle of the window, shift
+#' every indicator by `-(width - 1) / 2` with [growth_rate_shift_v1()], or
+#' subtract that from the estimated delays.
 #' @param x A full `csfmt_ensemble_v4`.
 #' @param measures The trend names given to [short_term_trend_v4()], one per
 #'   indicator. The names of the vector, if any, become the indicator names.

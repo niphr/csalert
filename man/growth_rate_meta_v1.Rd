@@ -129,7 +129,9 @@ the last week with an estimate, also on weeks with none (\verb{<name>_n} is then
 series, such as countries, is a second call.
 
 The function does not align the indicators in time. An indicator that lags
-the epidemic, such as deaths, MUST be shifted before the call.
+the epidemic, such as deaths, MUST be shifted before the call: estimate the
+delays with \code{\link[=growth_rate_delays_v1]{growth_rate_delays_v1()}} and shift with
+\code{\link[=growth_rate_shift_v1]{growth_rate_shift_v1()}}.
 
 I² is \eqn{\tau_t^2 / (\tau_t^2 + \bar s_t^2)}, with \eqn{\bar s_t^2} the
 geometric mean of the \eqn{s_{gt}^2} of the indicators of week \code{t}. With no
@@ -153,6 +155,7 @@ res <- growth_rate_meta_v1(d, time_col = "week", se = "r_se")
 res[, .(week, r_meta, r_meta_q02x5, r_meta_q97x5, r_meta_i2)]
 }
 \seealso{
-\code{\link[=growth_rate_meta_input_v4]{growth_rate_meta_input_v4()}} to build \code{x} from
+\code{\link[=growth_rate_delays_v1]{growth_rate_delays_v1()}} and \code{\link[=growth_rate_shift_v1]{growth_rate_shift_v1()}} to align
+the indicators first, and \code{\link[=growth_rate_meta_input_v4]{growth_rate_meta_input_v4()}} to build \code{x} from
 \code{\link[=short_term_trend_v4]{short_term_trend_v4()}}.
 }

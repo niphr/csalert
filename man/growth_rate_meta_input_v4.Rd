@@ -33,7 +33,12 @@ standard error is used as a normal one.
 
 The window of \code{\link[=short_term_trend_v4]{short_term_trend_v4()}} ends on the week of the row, so its
 slope describes the middle of the window, \code{(width - 1) / 2} weeks earlier.
-The function does not move it.
+The function does not move it. Indicators fitted with the same \code{width}
+share this offset, so it does not change the delays between them that
+\code{\link[=growth_rate_delays_v1]{growth_rate_delays_v1()}} estimates; it moves only the weeks of the pooled
+growth rate. To date the pooled rate at the middle of the window, shift
+every indicator by \code{-(width - 1) / 2} with \code{\link[=growth_rate_shift_v1]{growth_rate_shift_v1()}}, or
+subtract that from the estimated delays.
 }
 \examples{
 d <- data.table::data.table(

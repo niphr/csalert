@@ -46,6 +46,47 @@ d[indicator == "wastewater" & week %in% 30:32, r := r + 0.6]
 d <- d[!(indicator == "admissions" & week %in% 50:70)]
 ```
 
+## Aligning the indicators in time
+
+Admissions and deaths react to an epidemic later than cases, and wastewater
+often earlier. Pooled as they are, their growth rates would blur the turning
+points and inflate \(\tau\). `growth_rate_delays_v1()` estimates each
+indicator's delay against a reference, as the peak of the cross-correlation of
+the growth rates on a 0.01-week grid of lags, and `growth_rate_shift_v1()`
+moves each series by its delay onto the weekly grid.
+
+Here admissions lag cases by 1.5 weeks and wastewater leads them by 1 week:
+
+```{r align}
+set.seed(2)
+f <- function(t) 0.25 * sin(t / 9) + 0.05 * cos(t / 3)
+lead <- c(cases = 0, admissions = -1.5, wastewater = 1)
+lagged <- rbindlist(lapply(names(lead), function(g) {
+  data.table(
+    indicator = g,
+    week = wk,
+    r = f(wk + lead[[g]]) + rnorm(120, 0, 0.015),
+    r_se = 0.015
+  )
+}))
+
+dl <- growth_rate_delays_v1(lagged, time_col = "week", ref = "cases")
+dl
+aligned <- growth_rate_shift_v1(lagged, dl, time_col = "week")
+```
+
+`delay` is positive when the indicator leads the reference. `near_lo` and
+`near_hi` show how flat the correlation is around its peak: a wide range means
+that the data pin the delay down poorly. Pooled unaligned, the indicators
+disagree far more than their noise explains:
+
+```{r align-tau}
+tau <- function(x) {
+  growth_rate_meta_v1(x, time_col = "week", se = "r_se")$r_meta_tau[1]
+}
+c(unaligned = tau(lagged), aligned = tau(aligned))
+```
+
 ## The spline method
 
 The default method is a penalised spline, fitted in about a second.
@@ -88,6 +129,5 @@ attr(res_stan, "diagnostics")
 
 `growth_rate_meta_input_v4()` reads the trends that `short_term_trend_v4()`
 fitted in a `csfmt_ensemble_v4`, one per indicator, and returns the input of
-`growth_rate_meta_v1()`. The indicators MUST be aligned in time before the
-pooling: an indicator that lags the epidemic, such as admissions, is shifted
-first.
+`growth_rate_meta_v1()`. Align it with `growth_rate_delays_v1()` and
+`growth_rate_shift_v1()` before the pooling.

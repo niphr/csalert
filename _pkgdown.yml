@@ -72,9 +72,11 @@ reference:
 
   - title: "Pooling growth rates"
     desc: >
-      Combine the growth rates of several indicators into one, by a
-      random-effects meta-analysis over time.
+      Align the growth rates of several indicators in time, and combine them
+      into one by a random-effects meta-analysis over time.
     contents:
+      - growth_rate_delays_v1
+      - growth_rate_shift_v1
       - growth_rate_meta_v1
       - growth_rate_meta_input_v4
 
