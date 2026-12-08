@@ -136,10 +136,13 @@
     if (multi) {
       # E-step: the conditional mean and variance of the indicator effect u
       # given the residual, which is corrected for the leverage of the spline.
-      # With tau^2 at 0 this starts tau^2 at the moment estimate instead.
+      # With tau^2 at 0 this starts tau^2 at a moment estimate instead. Each
+      # term is cut at 0 before the mean: an indicator with large standard
+      # errors would otherwise pull the mean below 0, and EM started at
+      # tau^2 = 0 stays there.
       e <- (y - mu) / sqrt(1 - pmin(fit$hat, 0.99))
       if (all(tau2 == 0)) {
-        tau2 <- rep(max(mean(e^2 - s2), 1e-8), n_obs)
+        tau2 <- rep(max(mean(pmax(e^2 - s2, 0)), 1e-8), n_obs)
       }
       P <- 1 / (lambda / tau2 + 1 / s2)
       m <- P * e / s2

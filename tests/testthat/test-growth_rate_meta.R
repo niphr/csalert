@@ -225,3 +225,23 @@ test_that("the stan method fits and agrees with the spline method", {
   )
   expect_equal(again$r_meta, res$r_meta)
 })
+
+test_that("an imprecise indicator does not pin tau at 0", {
+  # Two precise indicators that disagree, and one with standard errors so large
+  # that the plain mean of e^2 - s^2 is negative. EM started from that would
+  # stay at tau = 0.
+  set.seed(3)
+  wk <- 1:100
+  r0 <- 0.2 * sin(wk / 8)
+  mk <- function(g, se) {
+    data.table::data.table(
+      indicator = g, week = wk, r = r0 + rnorm(100, 0, 0.04) + rnorm(100, 0, se), r_se = se
+    )
+  }
+  d <- rbind(mk("hosp", 0.02), mk("lab", 0.02), mk("deaths", 0.4))
+  for (tau in c("constant", "smooth")) {
+    res <- growth_rate_meta_v1(d, time_col = "week", se = "r_se", control = list(tau = tau))
+    expect_gt(mean(res$r_meta_tau), 0.02)
+    expect_gt(mean(res$r_meta_q02x5 <= r0 & r0 <= res$r_meta_q97x5), 0.9)
+  }
+})

@@ -5,6 +5,7 @@
 - New: `growth_rate_shift_v1(anchor = "last")` takes the delays relative to the indicator whose shifted series ends last, so that in real time the pooled growth rate ends on the week where that indicator's last estimate is, instead of running past the data or stopping short of it.
 - New: `growth_rate_meta_plot_v1()` plots one pooled series in the layout of the nordic trend analysis: the shifted indicators, the pooled growth rate and I² in three panels, or with `type = "lambda"` a heatmap of the Student-t weights that flags outliers. `weeks` zooms on the right edge, where the indicators end one by one. ggplot2 and scales are suggested.
 - New: `growth_rate_meta_input_v4()` builds the input of `growth_rate_meta_v1()` from the trends that `short_term_trend_v4()` fitted, one per indicator.
+- Fix: `growth_rate_meta_v1(method = "spline")` no longer reports tau = 0 when one indicator has large standard errors. The starting value of tau^2 was the mean of e^2 - s^2 cut at 0, rather than the mean of each term cut at 0, so such an indicator pushed it to 0, where EM stays.
 - csalert imports mgcv.
 
 # Version 2026.11.24
