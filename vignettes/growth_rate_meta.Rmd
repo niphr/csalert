@@ -87,6 +87,40 @@ tau <- function(x) {
 c(unaligned = tau(lagged), aligned = tau(aligned))
 ```
 
+## Real time: the right edge
+
+In real time every indicator has estimates up to about the same calendar
+week, but after the shift they end at different weeks: on the reference's
+time a leading indicator runs past the data, and a lagging one stops short.
+With `anchor = "last"`, `growth_rate_shift_v1()` takes the delays relative to
+the indicator that ends last, so the pooled growth rate ends on the week
+where that indicator's last estimate actually is. Towards that week the
+indicators drop out one by one, and the interval widens.
+
+```{r edge}
+realtime <- lagged[week <= 110]
+edge <- growth_rate_shift_v1(realtime, dl, time_col = "week", anchor = "last")
+attr(edge, "anchor")
+edge[, .(last_week = max(week), delay = delay[1]), by = indicator]
+res_edge <- growth_rate_meta_v1(edge, time_col = "week", se = "r_se")
+```
+
+`growth_rate_meta_plot_v1()` shows the shifted indicators, the pooled
+growth rate and I2. `type = "lambda"` shows the Student-t weights, red where
+an indicator-week is set aside as an outlier. `weeks` zooms on the last weeks.
+
+```{r edge-plot, fig.width = 7, fig.height = 6}
+if (requireNamespace("ggplot2", quietly = TRUE)) {
+  growth_rate_meta_plot_v1(res_edge, edge, time_col = "week", se = "r_se", weeks = 20)
+}
+```
+
+```{r edge-lambda, fig.width = 7, fig.height = 2.5}
+if (requireNamespace("ggplot2", quietly = TRUE)) {
+  growth_rate_meta_plot_v1(res_edge, edge, type = "lambda", time_col = "week", weeks = 20)
+}
+```
+
 ## The spline method
 
 The default method is a penalised spline, fitted in about a second.
@@ -110,6 +144,49 @@ polygon(c(res$week, rev(res$week)), c(res$r_meta_q02x5, rev(res$r_meta_q97x5)),
   col = adjustcolor("steelblue", 0.3), border = NA)
 lines(res$week, res$r_meta, col = "steelblue", lwd = 2)
 lines(wk, r_true, lty = 2)
+```
+
+## Heterogeneity that changes over time
+
+By default tau is constant over time. With `control = list(tau = "smooth")`
+it is a smooth function of time, for indicators that agree in some periods
+and not in others. In this simulation the indicators agree at first, disagree
+strongly around week 60, and moderately after week 90. Their departures from
+the true growth rate last a few weeks each.
+
+```{r het-sim}
+set.seed(7)
+n_het <- 120
+wk_het <- seq_len(n_het)
+r_het <- 0.12 * sin(wk_het / 9)
+tau_true <- 0.01 + 0.07 * exp(-((wk_het - 60) / 12)^2) + 0.02 * (wk_het > 90)
+het <- data.table::rbindlist(lapply(c("cases", "admissions", "deaths", "wastewater"), function(g) {
+  u <- stats::filter(rnorm(n_het + 2), rep(1 / 3, 3), sides = 2)[2:(n_het + 1)] * sqrt(3)
+  data.table::data.table(
+    indicator = g, week = wk_het,
+    r = r_het + tau_true * u + rnorm(n_het, 0, 0.02), r_se = 0.02
+  )
+}))
+res_het <- growth_rate_meta_v1(
+  het, time_col = "week", se = "r_se", control = list(tau = "smooth")
+)
+cbind(res_het[c(20, 60, 110), .(week, r_meta_tau, r_meta_i2)], tau_true = tau_true[c(20, 60, 110)])
+```
+
+The I2 panel rises where the indicators part, and the pooled interval widens
+there. The Student-t weights stay near 1: tau takes up the broad disagreement,
+and lambda is left for single weeks that stand out.
+
+```{r het-plot, fig.width = 7, fig.height = 6}
+if (requireNamespace("ggplot2", quietly = TRUE)) {
+  growth_rate_meta_plot_v1(res_het, het, time_col = "week", se = "r_se")
+}
+```
+
+```{r het-lambda, fig.width = 7, fig.height = 2.5}
+if (requireNamespace("ggplot2", quietly = TRUE)) {
+  growth_rate_meta_plot_v1(res_het, het, type = "lambda", time_col = "week")
+}
 ```
 
 ## The stan method

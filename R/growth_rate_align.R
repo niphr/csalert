@@ -142,6 +142,15 @@ growth_rate_delays_v1 <- function(
 #'
 #' Standard errors and interval limits are interpolated as the estimate is.
 #' The shifted series carry no extra uncertainty for the delay.
+#'
+#' **The time axis.** With `anchor = "ref"`, the shifted series are on the
+#' time of the reference indicator. In real time the shifted series end at
+#' different weeks: a leading indicator ends later than the reference, a
+#' lagging one earlier. With `anchor = "last"`, every delay is taken relative
+#' to the indicator whose shifted series ends last, so that indicator keeps its
+#' own weeks: the pooled growth rate then ends on the week where that
+#' indicator's last estimate actually is, and the other indicators line up to
+#' it. The delays between the indicators are the same either way.
 #' @inheritParams growth_rate_meta_v1
 #' @param delays A data.table with the columns `group_col` and `delay` (weeks,
 #'   positive = leads the reference), and the `id_cols` when there are any.
@@ -149,8 +158,13 @@ growth_rate_delays_v1 <- function(
 #'   [growth_rate_delays_v1()]; it may also be written by hand.
 #' @param cols The columns to shift. The first is the estimate: a row where it
 #'   is missing after the shift is left out.
+#' @param anchor `"ref"` to keep the time of the reference, or `"last"` to
+#'   keep the time of the indicator that ends last after the shift. See
+#'   Details.
 #' @returns A data.table with the `id_cols`, `group_col`, `time_col`, `cols`
-#'   and `delay`, one row per series, indicator and shifted week.
+#'   and `delay`, the shift applied, one row per series, indicator and shifted
+#'   week. With `anchor = "last"`, the attribute `anchor` names the indicator
+#'   that kept its weeks, per series.
 #' @seealso [growth_rate_delays_v1()], [growth_rate_meta_v1()]
 #' @inherit growth_rate_delays_v1 examples
 #' @export
@@ -160,9 +174,11 @@ growth_rate_shift_v1 <- function(
   id_cols = NULL,
   group_col = "indicator",
   time_col = "isoyearweek",
-  cols = c("r", "r_se")
+  cols = c("r", "r_se"),
+  anchor = c("ref", "last")
 ) {
   .grm_group <- .grm_w <- .grm_series <- delay <- NULL
+  anchor <- match.arg(anchor)
   if (!is.character(cols) || !length(cols) || !all(cols %in% names(x))) {
     stop("`cols` must name columns of `x`", call. = FALSE)
   }
@@ -197,17 +213,28 @@ growth_rate_shift_v1 <- function(
     dl[, .grm_series := "all"]
   }
 
+  anchors <- list()
   out <- data.table::rbindlist(lapply(
     split(cbind(a$obs, data.table::as.data.table(vals)), by = ".grm_series", sorted = FALSE),
     function(s) {
       ks <- s$.grm_series[1]
       ds <- dl[dl$.grm_series == ks]
-      shift_max <- ceiling(max(abs(c(ds$delay, 0)), na.rm = TRUE)) + 1L
+      groups <- unique(s$.grm_group)
+      dvec <- vapply(groups, function(g) {
+        dg <- ds$delay[ds$.grm_group == g]
+        return(if (length(dg) && !is.na(dg)) dg else 0)
+      }, numeric(1))
+      if (anchor == "last") {
+        ends <- vapply(groups, function(g) max(s$.grm_w[s$.grm_group == g]), numeric(1)) + dvec
+        last <- groups[which.max(ends)]
+        dvec <- dvec - dvec[[last]]
+        anchors[[ks]] <<- last
+      }
+      shift_max <- ceiling(max(abs(c(dvec, 0)))) + 1L
       grid <- seq.int(min(s$.grm_w) - shift_max, max(s$.grm_w) + shift_max)
       res <- data.table::rbindlist(lapply(unique(s$.grm_group), function(g) {
         o <- s[s$.grm_group == g]
-        dg <- ds$delay[ds$.grm_group == g]
-        dg <- if (length(dg) && !is.na(dg)) dg else 0
+        dg <- dvec[[g]]
         v <- vapply(
           cols,
           function(cl) .gra_interp(o$.grm_w + dg, o[[cl]], grid),
@@ -241,7 +268,13 @@ growth_rate_shift_v1 <- function(
   data.table::setnames(out, ".grm_group", group_col)
   out[, .grm_w := NULL]
   data.table::setcolorder(out, c(id_cols, group_col, time_col, cols, "delay"))
-  return(out[])
+  out <- out[]
+  if (anchor == "last") {
+    an <- unlist(anchors)
+    names(an) <- gsub("\037", ", ", names(an))
+    data.table::setattr(out, "anchor", an)
+  }
+  return(out)
 }
 
 # Check `x` and give one row per finite estimate: .grm_row, .grm_series,

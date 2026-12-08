@@ -2,6 +2,8 @@
 
 - New: `growth_rate_meta_v1()` pools growth-rate estimates from several indicators into one growth rate per week, with the heterogeneity between indicators and I². `method = "spline"` (the default) fits a penalised spline with a random indicator effect and Student-t weights, in about a second per series. `method = "stan"` fits the random-walk meta-analysis of the nordic trend analysis with cmdstanr, which is suggested, not imported.
 - New: `growth_rate_delays_v1()` estimates each indicator's delay against a reference indicator, as the peak of the cross-correlation of their growth rates on a 0.01-week grid of lags, and `growth_rate_shift_v1()` shifts each series by its delay onto the weekly grid, so that `growth_rate_meta_v1()` pools aligned series. Ported from the nordic trend analysis, whose delays and shifted series they reproduce.
+- New: `growth_rate_shift_v1(anchor = "last")` takes the delays relative to the indicator whose shifted series ends last, so that in real time the pooled growth rate ends on the week where that indicator's last estimate is, instead of running past the data or stopping short of it.
+- New: `growth_rate_meta_plot_v1()` plots one pooled series in the layout of the nordic trend analysis: the shifted indicators, the pooled growth rate and I² in three panels, or with `type = "lambda"` a heatmap of the Student-t weights that flags outliers. `weeks` zooms on the right edge, where the indicators end one by one. ggplot2 and scales are suggested.
 - New: `growth_rate_meta_input_v4()` builds the input of `growth_rate_meta_v1()` from the trends that `short_term_trend_v4()` fitted, one per indicator.
 - csalert imports mgcv.
 

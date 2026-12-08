@@ -78,6 +78,7 @@ reference:
       - growth_rate_delays_v1
       - growth_rate_shift_v1
       - growth_rate_meta_v1
+      - growth_rate_meta_plot_v1
       - growth_rate_meta_input_v4
 
   - title: "Nowcast diagnostics"

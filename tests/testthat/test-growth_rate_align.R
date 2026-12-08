@@ -139,3 +139,23 @@ test_that("the input is checked", {
     "`cols`"
   )
 })
+
+test_that("anchor = 'last' keeps the weeks of the indicator that ends last", {
+  # Real time: every indicator has estimates up to week 99 of its own time.
+  x <- .gra_sim(c(admissions = 0, cases = 1.5, deaths = -2.25))[week <= 99]
+  dl <- growth_rate_delays_v1(x, time_col = "week", ref = "admissions")
+  ref <- growth_rate_shift_v1(x, dl, time_col = "week")
+  last <- growth_rate_shift_v1(x, dl, time_col = "week", anchor = "last")
+  # On the reference's time, the leading cases run past the data.
+  expect_gt(max(ref$week), 99L)
+  # Anchored on cases, which end last, the series end at week 99.
+  expect_equal(attr(last, "anchor"), c(all = "cases"))
+  expect_equal(max(last$week), 99L)
+  expect_equal(last[indicator == "cases", r], x[indicator == "cases" & week >= min(last$week), r])
+  expect_equal(unique(last[indicator == "cases", delay]), 0)
+  # The delays between the indicators stay the same.
+  d_ref <- ref[, .(d = delay[1]), by = indicator]
+  d_last <- last[, .(d = delay[1]), by = indicator]
+  expect_equal(d_ref$d - d_last$d, rep(dl$delay[dl$indicator == "cases"], 3))
+  expect_null(attr(ref, "anchor"))
+})

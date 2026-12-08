@@ -10,7 +10,8 @@ growth_rate_shift_v1(
   id_cols = NULL,
   group_col = "indicator",
   time_col = "isoyearweek",
-  cols = c("r", "r_se")
+  cols = c("r", "r_se"),
+  anchor = c("ref", "last")
 )
 }
 \arguments{
@@ -31,10 +32,16 @@ Dates 7 days apart, or whole numbers.}
 
 \item{cols}{The columns to shift. The first is the estimate: a row where it
 is missing after the shift is left out.}
+
+\item{anchor}{\code{"ref"} to keep the time of the reference, or \code{"last"} to
+keep the time of the indicator that ends last after the shift. See
+Details.}
 }
 \value{
 A data.table with the \code{id_cols}, \code{group_col}, \code{time_col}, \code{cols}
-and \code{delay}, one row per series, indicator and shifted week.
+and \code{delay}, the shift applied, one row per series, indicator and shifted
+week. With \code{anchor = "last"}, the attribute \code{anchor} names the indicator
+that kept its weeks, per series.
 }
 \description{
 Moves each indicator's series by its delay onto the weekly grid, so that
@@ -52,6 +59,15 @@ everything is aligned to.
 
 Standard errors and interval limits are interpolated as the estimate is.
 The shifted series carry no extra uncertainty for the delay.
+
+\strong{The time axis.} With \code{anchor = "ref"}, the shifted series are on the
+time of the reference indicator. In real time the shifted series end at
+different weeks: a leading indicator ends later than the reference, a
+lagging one earlier. With \code{anchor = "last"}, every delay is taken relative
+to the indicator whose shifted series ends last, so that indicator keeps its
+own weeks: the pooled growth rate then ends on the week where that
+indicator's last estimate actually is, and the other indicators line up to
+it. The delays between the indicators are the same either way.
 }
 \examples{
 wk <- 1:100
